@@ -12,7 +12,7 @@ const bedPosition=i=>world(PLOTS[i].x+64,PLOTS[i].y+35);
 const landmarks={pond:world(994,492),compost:world(275,377),stall:world(247,232)};
 let scene,backView=false,cameraRevision=0;
 const sideCamera={eye:[7,10.7,23],target:[0,1.2,0],span:23,aspect:1280/720};
-const backCamera={eye:[-23,11,8],target:[0,0,0],span:24,aspect:1280/720};
+const backCamera={eye:[-23,11,8],target:[-1.5,0,0],span:24,aspect:1280/720};
 const camera=()=>backView?backCamera:sideCamera;
 export function toggleCamera(){backView=!backView;cameraRevision++;return backView?'Back view':'Side view';}
 function random(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
@@ -77,7 +77,7 @@ function buildScene(canvas){
   }
   // Feathered contact shade anchors timber and foliage without hard dark ovals.
   shade(-8.55,-3.8,1.85,1.12,.21);shade(-7.8,.6,1,.85,.18);
-  for(const [x,z] of [[-11.4,-6.3],[11.3,-6.4],[-5.5,-10.8],[5.6,-11.3]])shade(x,z,3.1,2.15,.18,Math.abs(x)>10.4||z<-6.3?-.042:.023);
+  for(const [x,z] of [[-15.4,-6.3],[11.3,-6.4],[-5.5,-10.8],[5.6,-11.3]])shade(x,z,3.1,2.15,.18,Math.abs(x)>10.4||z<-6.3?-.042:.023);
   for(const x of [-7.5,0,7.5])shade(x,-5.8,3.65,.55,.13);
   for(const x of [-10.6,10.6])shade(x,.2,.47,5.4,.13,-.042);
   for(let j=0;j<30;j++){const x=(rng()-.5)*23,z=-6-rng()*3;ball([x,.4,z],[.65+rng()*.6,.55+rng()*.5,.7],GREEN[j%4]);for(let k=0;k<2;k++)leaf([x,.45,z],.75,.7,rng()*TAU,.6,GREEN[(j+k)%4]);}
@@ -85,7 +85,7 @@ function buildScene(canvas){
   for(let x=-11.5;x<12;x+=1.8){box([x,.95,-6.15],[.17,1.9,.19],'#A67444');mesh('cone',[x,1.96,-6.15],[.16,.18,.16],'#C79962');for(let k=0;k<2;k++)ball([x,.65+k*.65,-6.025],[.032,.032,.016],'#625E4A',undefined,{shadow:false});}
   for(const y of [.6,1.25]){box([0,y,-6.2],[23,.16,.14],'#B98C59');box([0,y+.058,-6.11],[23,.018,.018],'#DCB382',undefined,{shadow:false});}
   for(const side of [-1,1])for(let z=-5.1;z<6;z+=1.9){box([side*10.75,.65,z],[.15,1.35,.18],WOOD);box([side*10.75,.7,z],[.13,.15,1.95],'#B98C59');}
-  for(const [x,z,h] of [[-12,-7,7],[11,-7,7.2],[-6,-12,7.6],[5,-13,8.5]]){
+  for(const [x,z,h] of [[-16,-7,7],[11,-7,7.2],[-6,-12,7.6],[5,-13,8.5]]){
     stem([x,0,z],[x+.3,h*.7,z],.33,'#82633F');stem([x,h*.4,z],[x-1.5,h*.8,z],.16,'#8F7049');
     for(let j=0;j<8;j++){const a=j*2.4;ball([x+Math.cos(a)*1.5,h*.75+Math.sin(a*1.4)*.75,z+Math.sin(a)*1.4],[2,1.8,1.8],GREEN[j%3]);}
   }
@@ -229,7 +229,7 @@ function buildScene(canvas){
   for(let j=0;j<3;j++){const bee=group(),wings=[];ball([0,0,0],[.16,.115,.1],'#FFD166',bee);ball([.16,.01,0],[.09,.09,.09],'#504B30',bee);for(const x of [-.075,.04])mesh('torus',[x,0,0],[.108,.105,.16],'#514931',bee,{rotation:[0,Math.PI/2,0],shadow:false});for(const s of [-1,1])for(const x of [-.06,.06])wings.push(ball([x,.13,s*.11],[.1,.035,.15],'#FFF6E0',bee,{alpha:.76,shadow:false}));insects.push({root:bee,wings});}
   for(let j=0;j<2;j++){const root=group(),wings=[];for(const s of [-1,1])wings.push(ball([s*.11,0,0],[.15,.22,.025],j?'#F7D593':'#D7A5B5',root,{shadow:false}));stem([0,-.16,0],[0,.18,0],.025,'#585D38',root);insects.push({root,wings,butterfly:true});}
   for(let j=0;j<60;j++){const p=ball([0,-2,0],[.03,.03,.03],'#C1E4DE',undefined,{shadow:false});p.visible=false;particles.push(p);}
-  for(let j=0;j<70;j++){const drop=mesh('cylinder',[(rng()-.5)*22,rng()*8,(rng()-.5)*13],[.009,.2,.009],'#D3E6D8',undefined,{alpha:.6,shadow:false});drop.visible=false;rain.push(drop);}
+  for(let j=0;j<240;j++){const drop=mesh('cylinder',[(rng()-.5)*22,rng()*9,(rng()-.5)*13],[.014,.72,.014],'#A9D5D8',undefined,{alpha:.84,shadow:false});drop.visible=false;rain.push(drop);}
   const ripples=[];for(let j=0;j<3;j++)ripples.push(mesh('torus',[landmarks.pond[0],.106,landmarks.pond[2]],[.4,.28,.016],'#ACD4C1',undefined,{rotation:[Math.PI/2,0,0],alpha:.42,shadow:false}));
   return {gl,beds,insects,particles,rain,ripples,maya,boots,arms,can,populateBed};
 }
@@ -265,7 +265,7 @@ export function render(canvas,state,time,options={}){
     scene.animationTime=time;
   }
   scene.particles.forEach((mesh,i)=>{const p=state.particles[i];mesh.visible=!!p;if(p){const point=world(p.x,p.y);mesh.position=[point[0],.4+(1-p.life/p.maxLife)*1.6,point[2]];mesh.color=p.color;const s=.025+p.life*.02;mesh.scale=[s,s,s];}});
-  scene.rain.forEach((drop,i)=>{drop.visible=state.weather==='Rainy';drop.position[1]=8-((time*5+i*1.117)%8);});scene.ripples.forEach((r,i)=>{const phase=(time*.22+i*.33)%1,s=.14+phase*.68;r.scale=[s,s*.68,.012];r.alpha=.42*(1-phase);});
+  scene.rain.forEach((drop,i)=>{drop.visible=state.weather==='Rainy';drop.position[1]=9-((time*8+i*1.117)%9);});scene.ripples.forEach((r,i)=>{const phase=(time*.22+i*.33)%1,s=.14+phase*.68;r.scale=[s,s*.68,.012];r.alpha=.42*(1-phase);});
   if(staticChanged)scene.gl.shadowDirty=true;
   if(options.quality)scene.gl.setQuality(options.quality);
   scene.gl.draw(camera(),state.weather,time,{cacheShadow:options.cacheShadow===true});

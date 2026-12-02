@@ -253,6 +253,7 @@ void main(){
   color+=sunshine*pow(max(0.0,dot(n,halfVector)),35.0)*gloss*shade;
   color=mix(color,base,uUnlit);
   color=pow(max(color,vec3(0.0)),vec3(1.0/2.2));
+  color=mix(color,vec3(.76,.82,.84),uRain*.075);
   float fog=smoothstep(24.0,72.0,length(vWorld-uEye))*.48;
   gl_FragColor=vec4(mix(color,uFog,fog),alpha);
 }

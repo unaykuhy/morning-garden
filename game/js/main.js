@@ -24,7 +24,7 @@ function changed(){dirty=true;save();}
 function feedback(message,kind='plant'){audio.start();toast(message);audio.play(kind);changed();}
 function seasonComplete(){if(!state.finished)return false;toast('Spring is complete. Open ? to grow a fresh garden.');return true;}
 function particleBurst(index,kind){const p=PLOTS[index];for(let j=0;j<18;j++){const a=j*2.39996;state.particles.push({x:p.x+p.w/2+Math.cos(a)*22,y:p.y+p.h/2+Math.sin(a)*13,vx:Math.cos(a)*35,vy:-30-Math.sin(a)*25,life:1.1,maxLife:1.1,color:kind==='water'?'#b9e1dc':kind==='harvest'?'#ffdd79':'#e0e9ad',kind});}}
-function moveToBed(index){const p=PLOTS[index];state.maya.tx=p.x+p.w/2;state.maya.ty=Math.min(548,p.y+p.h+10);}
+function moveToBed(index){const p=PLOTS[index];state.maya.tx=p.x+p.w/2;state.maya.ty=Math.min(548,p.y+p.h+34);}
 function useTool(index,clear=false){if(locked||modalOpen())return;state.selected=index;dirty=true;if(seasonComplete())return;moveToBed(index);const b=state.beds[index];audio.start();
   if(state.tool==='seeds'){if(b.crop){toast(`${PLANTS[b.crop].name} is already growing here. Choose an empty bed.`);return;}if(!state.seeds[state.seed]){toast(`No ${PLANTS[state.seed].name.toLowerCase()} seeds left. Buy one at the seed stall.`);return;}b.crop=state.seed;b.age=0;b.beeBoost=false;state.seeds[state.seed]--;particleBurst(index,'plant');feedback(`${PLANTS[state.seed].name} planted. A little beginning!`,'plant');}
   else if(state.tool==='water'){const result=waterBed(state,index);if(result.ok)particleBurst(index,'water');feedback(result.message,result.ok?'water':'tap');}
