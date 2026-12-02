@@ -3,16 +3,22 @@ import { waterBed, compostBed } from './soil.js';
 import { advanceGardenDay } from './weather.js';
 import { createOrder, buySeeds, sellHarvest, fulfillOrder } from './shop.js';
 import { GardenAudio } from './audio.js';
-import { render, PLOTS } from './render.js';
+import { render, PLOTS, getPlotCenter, getLandmarkPoint } from './render.js';
 import { initUI, updateUI, toast, dayBanner, showEnding, modalOpen } from './ui.js';
 import { bindInput } from './input.js';
 
-const canvas=document.getElementById('garden'),ctx=canvas.getContext('2d',{alpha:false});
+const canvas=document.getElementById('garden');
 const audio=new GardenAudio();
-const SAVE_KEY='morning-garden-v1';
-function createGarden(){const crops=[['lettuce',1,64,82],['carrot',.85,41,76],['tomato',2,72,90],['sunflower',1.35,57,68],['strawberry',2.35,43,84],['pumpkin',3,56,72],['lettuce',.18,63,88],['carrot',1.8,58,78],[null,0,46,91],['tomato',.5,53,84],[null,0,69,86],[null,0,36,81]];return{version:1,day:3,weather:'Sunny',coins:126,earned:164,water:76,compost:6,selected:2,seed:'lettuce',tool:'water',seeds:{lettuce:8,carrot:5,tomato:5,strawberry:4,pumpkin:3,sunflower:4},harvest:{lettuce:3,carrot:2,tomato:1,strawberry:0,pumpkin:0,sunflower:0},beds:crops.map(([crop,age,moisture,fertility])=>({crop,age,moisture,fertility,beeBoost:false})),order:createOrder(3),maya:{x:669,y:532,tx:669,ty:532,moving:false,face:1},particles:[],muted:false,ordersCompleted:0,totalHarvested:0,finished:false};}
+const SAVE_KEY='morning-garden-3d-v1';
+function createGarden(){const crops=[['lettuce',1,64,82],['carrot',.85,41,76],['tomato',2,72,90],['sunflower',1.35,57,68],['strawberry',2.35,43,84],['pumpkin',3,56,72],['lettuce',.18,63,88],['carrot',1.8,58,78],['lettuce',.55,46,91],['tomato',.5,53,84],['strawberry',.25,69,86],['sunflower',3,36,81]];return{version:1,day:3,weather:'Sunny',coins:126,earned:164,water:76,compost:6,selected:2,seed:'lettuce',tool:'water',seeds:{lettuce:8,carrot:5,tomato:5,strawberry:4,pumpkin:3,sunflower:4},harvest:{lettuce:3,carrot:2,tomato:1,strawberry:0,pumpkin:0,sunflower:0},beds:crops.map(([crop,age,moisture,fertility])=>({crop,age,moisture,fertility,beeBoost:false})),order:createOrder(3),maya:{x:669,y:532,tx:669,ty:532,moving:false,face:1},particles:[],muted:false,ordersCompleted:0,totalHarvested:0,finished:false};}
 function loadGarden(){try{const saved=JSON.parse(localStorage.getItem(SAVE_KEY));if(saved?.version===1&&saved.beds?.length===12&&saved.day>=3&&saved.day<=7){return{...saved,particles:[],maya:{...saved.maya,moving:false}};}}catch{}return createGarden();}
 let state=loadGarden(),dirty=true,beeTimer=0,beeTarget=7,beeCycle=0,saveTimer=0,last=performance.now(),locked=false;
+// Simulation runs on every animation callback and on an independent timer.
+// A compositor waiting for WebGL must not hold Maya's input/state updates.
+// There is at most one timer and one requested animation frame at a time.
+const SIMULATION_INTERVAL_MS=1000/60,AMBIENT_INTERVAL_MS=2000;
+let framePending=true,timerPending=false,lastDrawTime=-Infinity,lastCameraRevision=render.cameraRevision?.()??0;
+let previousMaya={x:state.maya.x,y:state.maya.y,face:state.maya.face,moving:state.maya.moving};
 function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({...state,particles:[]}));}catch{}}
 function changed(){dirty=true;save();}
 function feedback(message,kind='plant'){audio.start();toast(message);audio.play(kind);changed();}
@@ -51,18 +57,54 @@ addEventListener('resize',resize);resize();
 addEventListener('beforeunload',save);
 const readyOnArrival=state.beds.filter(isMature).length;
 toast(readyOnArrival?`Good morning, Maya. ${readyOnArrival} bed${readyOnArrival===1?' is':'s are'} ready to pick.`:'Good morning, Maya. A little care goes a long way.',5500);
-function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;input.update(dt);audio.tick(dt);if(!modalOpen()&&!locked&&!state.finished)beeTimer+=dt;saveTimer+=dt;
+function tick(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;input.update(dt);audio.tick(dt);if(!modalOpen()&&!locked&&!state.finished)beeTimer+=dt;saveTimer+=dt;
+  const maya=state.maya;
+  const mayaChanged=maya.x!==previousMaya.x||maya.y!==previousMaya.y||maya.face!==previousMaya.face||maya.moving!==previousMaya.moving;
+  if(mayaChanged)dirty=true;
+  previousMaya={x:maya.x,y:maya.y,face:maya.face,moving:maya.moving};
+  const cameraRevision=render.cameraRevision?.()??lastCameraRevision;
+  if(cameraRevision!==lastCameraRevision){lastCameraRevision=cameraRevision;dirty=true;}
   const growing=state.beds.map((b,i)=>({b,i})).filter(({b})=>b.crop&&!isMature(b));
   if(!growing.some(({i})=>i===beeTarget))beeTarget=growing.length?growing[beeCycle%growing.length].i:2;
   const target=PLOTS[beeTarget],flutter=now/1000;
   state.bees=[{x:target.x+64+Math.sin(flutter*1.7)*Math.max(0,32*(1-beeTimer/9)),y:target.y+25+Math.cos(flutter*1.5)*Math.max(1,21*(1-beeTimer/9))},...Array.from({length:2},(_,i)=>{const p=PLOTS[i*4+2];return{x:p.x+64+Math.sin(flutter*.6+i*3)*39,y:p.y-11+Math.cos(flutter*.7+i)*13};})];
   if(beeTimer>12&&!state.finished&&growing.length){beeTimer=0;const b=state.beds[beeTarget],before=isMature(b);b.age=Math.min(PLANTS[b.crop].days,b.age+.14);b.beeBoost=true;particleBurst(beeTarget,'bee');dirty=true;beeCycle++;beeTarget=growing[beeCycle%growing.length].i;if(!before&&isMature(b)){toast(`${PLANTS[b.crop].name} is ready! A bee helped it bloom.`);audio.play('harvest');}}
   for(const p of state.particles){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=40*dt;}state.particles=state.particles.filter(p=>p.life>0);
-  render(ctx,state,now/1000,dt);
-  const label=document.getElementById('maya-label');label.style.left=`${state.maya.x-13}px`;label.style.top=`${state.maya.y+6}px`;
-  if(dirty){updateUI(state);dirty=false;}if(saveTimer>4){saveTimer=0;save();}
-  requestAnimationFrame(frame);
+  // A timer tick may refresh the HUD while GL is still pending. Preserve dirty
+  // until the next actual draw, so actions and movement cannot be lost.
+  if(dirty)updateUI(state);
+  if(saveTimer>4){saveTimer=0;save();}
+}
+function scheduleTick(delay=SIMULATION_INTERVAL_MS){
+  if(timerPending)return;
+  timerPending=true;
+  setTimeout(()=>{
+    timerPending=false;
+    tick(performance.now());
+    if(!framePending){framePending=true;requestAnimationFrame(frame);}
+    scheduleTick();
+  },delay);
+}
+function frame(){
+  // Use the same clock as timer ticks: a queued rAF timestamp can predate the
+  // latest simulation tick. Updating twice never counts elapsed time twice.
+  const frameStart=performance.now();
+  tick(frameStart);
+  // Changes draw on the next available frame. Only a quiet garden waits two
+  // seconds; the preserved canvas keeps its last image between ambient draws.
+  if(dirty||frameStart-lastDrawTime>=AMBIENT_INTERVAL_MS){
+    const mayaPosition=render(canvas,state,frameStart/1000,{cacheShadow:true})||state.maya;
+    const label=document.getElementById('maya-label');label.style.left=`${mayaPosition.x-13}px`;label.style.top=`${mayaPosition.y+6}px`;
+    lastDrawTime=performance.now();
+    dirty=false;
+  }
+  framePending=false;
+  // Yield through a timer after the first draw. Once running, the timer keeps
+  // simulation alive even when GPU work delays the next animation callback.
+  const frameCost=performance.now()-frameStart;
+  const idleDelay=Math.max(0,1000/30-frameCost,Math.min(50,frameCost));
+  scheduleTick(idleDelay);
 }
 updateUI(state);requestAnimationFrame(frame);
 // A read-only state snapshot makes the garden accessible to local automated playtests.
-window.morningGarden={snapshot:()=>JSON.parse(JSON.stringify(state))};
+window.morningGarden={snapshot:()=>JSON.parse(JSON.stringify(state)),plotCenter:getPlotCenter,landmarkPoint:getLandmarkPoint};

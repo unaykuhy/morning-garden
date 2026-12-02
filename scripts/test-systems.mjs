@@ -7,7 +7,7 @@ import { advanceGardenDay, weatherForDay } from '../game/js/weather.js';
 import { createOrder, buySeeds, sellHarvest, fulfillOrder } from '../game/js/shop.js';
 import { GardenAudio } from '../game/js/audio.js';
 import { bindInput } from '../game/js/input.js';
-import { PLOTS, plotAt } from '../game/js/render.js';
+import { PLOTS, plotAt, getPlotCenter, getLandmarkPoint } from '../game/js/render.js';
 
 assert.deepEqual(Object.values(PLANTS).map(p => [p.days, p.price]), [[1,4],[2,7],[2,9],[3,12],[3,15],[3,14]]);
 for (const [crop, plant] of Object.entries(PLANTS)) {
@@ -57,7 +57,7 @@ function openGarden() {
   const sandbox={
     PLANTS,isMature,waterBed,compostBed,advanceGardenDay,createOrder,buySeeds,sellHarvest,fulfillOrder,GardenAudio,
     PLOTS:Array.from({length:12},(_,i)=>({x:341+i%4*148,y:239+Math.floor(i/4)*91,w:128,h:70})),
-    render(){},initUI(){},updateUI(){},toast(){},dayBanner(){},
+    render(){},getPlotCenter,getLandmarkPoint,initUI(){},updateUI(){},toast(){},dayBanner(){},
     showEnding(){modal=true;},modalOpen:()=>modal,
     bindInput:()=>({update(){}}),
     document:{getElementById:()=>element},
@@ -73,6 +73,7 @@ const integration=openGarden();
 let state=integration.snapshot();
 assert.equal(state.day,3);
 assert.equal(state.beds.length,12);
+assert.equal(state.beds.every(b=>b.crop),true,'All twelve opening beds contain crops');
 state.coins=99999;
 assert.equal(integration.snapshot().coins,126,'Public snapshots must not mutate the actual game');
 integration.actions.tool('water');
@@ -89,6 +90,10 @@ assert.equal(state.beds[2].fertility,71);
 integration.actions.order();
 assert.equal(integration.snapshot().order.complete,true);
 assert.equal(integration.snapshot().earned,221);
+// The 3D opening garden is full; use the existing clear action before planting.
+integration.actions.tool('shovel');
+integration.actions.use(8,true);
+assert.equal(integration.snapshot().beds[8].crop,null);
 integration.actions.seed('lettuce');
 integration.actions.use(8);
 state=integration.snapshot();

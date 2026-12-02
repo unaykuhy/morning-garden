@@ -6,8 +6,8 @@ New project only. Everything new, repo, kit, recorder, transcript, materials. Do
 makefun anchor aa4b48f037f01f5ba2642267ab56b281454e1617 round 34467437
 
 ## Game
-MORNING GARDEN, English game text only. 2D detailed cozy style ABOVE low-poly, not 3D, not flat primitive shapes.
-One screen, fixed slightly angled top-down camera, 1280x720, no scroll, no rotate, no zoom.
+MORNING GARDEN, English game text only. 3D detailed style ABOVE low-poly, user-chosen direction: 3D side view camera. Reference chosen by the user: workspace/imagine_media/media-generation-morning-garden-3d-side-0-c5a21579-943e-4e3b-8298-a49ad153b197.webp (read it with your image tools before writing render code).
+One screen, 1280x720, no scroll. Camera: side view, low angle from the side of the garden, looking across the soil beds, with a C key toggle to a back view from behind Maya. No rotate, no zoom.
 Center: 12 soil beds, 4 columns x 3 rows. Around: dirt path, pond bottom right for refilling water, compost bin left, seed stall top left, wooden fence, scarecrow, bees and butterflies.
 Gardener Maya, straw hat, green apron, watering can in hand, moves with WASD/arrows or mouse click.
 Palette: cream #FFF6E0, grass #8AB661, leaf #4A7C3A, soil #7A4A2B, wood #B07A4A, sun yellow #FFD166.
@@ -39,7 +39,7 @@ Toast notification when a crop is ready.
 - game/js/shop.js — seed shop, coins, Daily Orders
 - game/js/ui.js — HUD and panels
 - game/js/audio.js — offline sounds, mute button (WebAudio synthesized, no network files)
-- game/js/render.js — drawing the garden and Maya
+- game/js/render.js — 3D rendering of the garden and Maya (Three.js vendored as game/vendor/three.module.min.js, or a small custom WebGL renderer you write yourself if no real minified Three.js build is available — never load Three.js from a CDN, never use a non-minified vendor file, never use flat 2D canvas for the garden)
 - game/js/input.js — keyboard and mouse
 - main.ts at repo root — follow the kit starter main.ts exactly in behaviour: copy game/ and screenshots/ to /output and write /output/dossier.json with buildDossier from vendor/makefun-game.ts. Use dirname(fileURLToPath(import.meta.url)), never process.cwd(). Read the starter main.ts first before writing main.ts.
 - vendor/makefun-game.ts — kit copy, unchanged.
