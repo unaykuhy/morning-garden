@@ -93,7 +93,7 @@ function frame(){
   // Changes draw on the next available frame. Only a quiet garden waits two
   // seconds; the preserved canvas keeps its last image between ambient draws.
   if(dirty||(!hqHold&&frameStart-lastDrawTime>=AMBIENT_INTERVAL_MS)){
-    if(hqHold){render.setQuality?.('cheap');hqHold=false;}
+    if(hqHold){hqHold=false;}
     const mayaPosition=render(canvas,state,frameStart/1000,{cacheShadow:true})||state.maya;
     const label=document.getElementById('maya-label');label.style.left=`${mayaPosition.x-13}px`;label.style.top=`${mayaPosition.y+6}px`;
     lastDrawTime=performance.now();

@@ -283,13 +283,13 @@ export class GardenGL {
     this.canvas=canvas;
     const gl=canvas.getContext('webgl',{alpha:false,antialias:false,depth:true,preserveDrawingBuffer:true})||canvas.getContext('experimental-webgl',{alpha:false,antialias:false,depth:true,preserveDrawingBuffer:true});
     if(!gl)throw new Error('Morning Garden needs WebGL. Enable hardware acceleration and reload.');
-    // Start with the inexpensive shaders and targets: submission time cannot
-    // detect the queued GPU cost of a software renderer reliably.
-    this.gl=gl;this.meshes=[];this.geometries=new Map();this.cheap=true;
-    this.shadowSize=256;this.shadowMatrices=new Map();this.shadowReady=false;
-    this.performanceStats={quality:'cheap',width:640,height:360,shadowSize:256,shadowTaps:1,frames:0,shadowPasses:0,sceneEntries:0,visibleMeshes:0,shadowCasters:0};
+    // Full resolution by default, as the game was first approved: the garden
+    // renders at 1280x720 with the full shader and a 1024 shadow map.
+    this.gl=gl;this.meshes=[];this.geometries=new Map();this.cheap=false;
+    this.shadowSize=1024;this.shadowMatrices=new Map();this.shadowReady=false;
+    this.performanceStats={quality:'full',width:1280,height:720,shadowSize:1024,shadowTaps:9,frames:0,shadowPasses:0,sceneEntries:0,visibleMeshes:0,shadowCasters:0};
     this.program=this.colorProgram(false);
-    this.programVariants=new Map([[true,this.program]]);
+    this.programVariants=new Map([[false,this.program]]);
     this.depthProgram=this.compile(DEPTH_VERTEX,DEPTH_FRAGMENT,['aPosition'],['uModel','uVP']);
     const extension=gl.getExtension('ANGLE_instanced_arrays'),maxAttributes=gl.getParameter(gl.MAX_VERTEX_ATTRIBS);
     this.instancing=extension&&maxAttributes>=8?extension:null;
@@ -298,7 +298,7 @@ export class GardenGL {
     if(this.instancing){
       const attributes=['aPosition','aNormal','aModel0','aModel1','aModel2','aModel3','aColor','aSurface'];
       this.instanceProgram=this.colorProgram(true);
-      this.instanceProgramVariants=new Map([[true,this.instanceProgram]]);
+      this.instanceProgramVariants=new Map([[false,this.instanceProgram]]);
       this.instanceDepthProgram=this.compile('#define INSTANCED\n'+DEPTH_VERTEX,DEPTH_FRAGMENT,attributes.filter(a=>!['aNormal','aColor','aSurface'].includes(a)),['uVP']);
     }
     this.light=multiply(orthographic(39,34,1,90),lookAt([-20,35,12],[0,0,0]));
@@ -313,7 +313,7 @@ export class GardenGL {
     if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw new Error('Garden shadow framebuffer could not be created.');
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-    canvas.width=640;canvas.height=360;
+    canvas.width=1280;canvas.height=720;
   }
   setQuality(quality) {
     const cheap=quality!=='full';
