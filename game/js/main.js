@@ -17,7 +17,7 @@ let state=loadGarden(),dirty=true,beeTimer=0,beeTarget=7,beeCycle=0,saveTimer=0,
 // A compositor waiting for WebGL must not hold Maya's input/state updates.
 // There is at most one timer and one requested animation frame at a time.
 const SIMULATION_INTERVAL_MS=1000/60,AMBIENT_INTERVAL_MS=2000;
-let framePending=true,timerPending=false,lastDrawTime=-Infinity,lastCameraRevision=render.cameraRevision?.()??0;
+let framePending=true,timerPending=false,lastDrawTime=-Infinity,lastCameraRevision=render.cameraRevision?.()??0,hqHold=false;
 let previousMaya={x:state.maya.x,y:state.maya.y,face:state.maya.face,moving:state.maya.moving};
 function save(){try{localStorage.setItem(SAVE_KEY,JSON.stringify({...state,particles:[]}));}catch{}}
 function changed(){dirty=true;save();}
@@ -92,7 +92,8 @@ function frame(){
   tick(frameStart);
   // Changes draw on the next available frame. Only a quiet garden waits two
   // seconds; the preserved canvas keeps its last image between ambient draws.
-  if(dirty||frameStart-lastDrawTime>=AMBIENT_INTERVAL_MS){
+  if(dirty||(!hqHold&&frameStart-lastDrawTime>=AMBIENT_INTERVAL_MS)){
+    if(hqHold){render.setQuality?.('cheap');hqHold=false;}
     const mayaPosition=render(canvas,state,frameStart/1000,{cacheShadow:true})||state.maya;
     const label=document.getElementById('maya-label');label.style.left=`${mayaPosition.x-13}px`;label.style.top=`${mayaPosition.y+6}px`;
     lastDrawTime=performance.now();
@@ -106,5 +107,19 @@ function frame(){
   scheduleTick(idleDelay);
 }
 updateUI(state);requestAnimationFrame(frame);
-// A read-only state snapshot makes the garden accessible to local automated playtests.
-window.morningGarden={snapshot:()=>JSON.parse(JSON.stringify(state)),plotCenter:getPlotCenter,landmarkPoint:getLandmarkPoint};
+// A read-only state snapshot and explicit screenshot render support local playtests.
+window.morningGarden={
+  snapshot:()=>JSON.parse(JSON.stringify(state)),
+  plotCenter:getPlotCenter,
+  landmarkPoint:getLandmarkPoint,
+  hqShot(){
+    updateUI(state);
+    const frameTime=performance.now();
+    const mayaPosition=render(canvas,state,frameTime/1000,{quality:'full',cacheShadow:false})||state.maya;
+    const label=document.getElementById('maya-label');label.style.left=`${mayaPosition.x-13}px`;label.style.top=`${mayaPosition.y+6}px`;
+    lastDrawTime=performance.now();dirty=false;hqHold=true;
+    // The draw is synchronous; wait through a paint opportunity before telling
+    // screenshot automation that the full-resolution frame is ready.
+    return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve({width:canvas.width,height:canvas.height,quality:'full'}))));
+  }
+};

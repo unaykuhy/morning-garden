@@ -6,7 +6,7 @@ Serve `game/` with any static server and open `index.html` in desktop Chrome. Th
 
 ## What changed
 
-The garden renders as actual 3D geometry in WebGL in a 1280×720 layout, with a 640×360 backing buffer. `game/js/render.js` builds the beds, six species at three stages, Maya and her carried watering can, pond, stall, compost bin, fence, scarecrow, bees, and butterflies. `game/js/webgl.js` supplies the small custom renderer: smooth meshes, curved leaves, depth testing, warm directional and ambient light, shadow mapping, and fog. Plants use multiple overlapping meshes and broad, shallow soil beds. The default camera looks across the garden from a low side angle; C selects a fixed view from behind Maya's starting direction. There is no camera orbit or zoom.
+The garden renders as actual 3D geometry in WebGL in a 1280×720 layout. Interaction defaults to a 640×360 backing buffer; screenshot automation can request one sharp 1280×720 frame with `window.morningGarden.hqShot()`. `game/js/render.js` builds the beds, six species at three stages, Maya and her carried watering can, pond, stall, compost bin, fence, scarecrow, bees, and butterflies. `game/js/webgl.js` supplies the small custom renderer: smooth meshes, curved leaves, depth testing, warm directional and ambient light, shadow mapping, and fog. Plants use multiple overlapping meshes and broad, shallow soil beds. The default camera looks across the garden from a low side angle; C selects a fixed view from behind Maya's starting direction. There is no camera orbit or zoom.
 
 A real minified Three.js download could not be obtained because the sandbox proxy and direct DNS were unavailable, so the rebuild uses the permitted custom WebGL alternative. It loads no library or remote files. Canvas2D remains only for the six small seed-shop icons, outside the garden canvas.
 
@@ -44,6 +44,17 @@ That removes 2,015 detail meshes (32.6% of scene entries). `render.performanceSt
 All three required commands pass: `node scripts/test-systems.mjs`, `node scripts/test-render.mjs`, and `node scripts/test-hud.mjs`. The renderer test submits 41 instanced draw calls at each crop stage, below its limit of 50. Additional in-memory checks verify cheap shaders and targets on the first draw, shadow-cache reuse, one pending callback/timer, ambient intervals of at least two seconds, and immediate dirty action/camera draws. With animation callbacks withheld for 220 ms, a VM simulation using the shipped main loop and input module moves Maya left by 37.92 units through timer ticks; an older callback timestamp also leaves her position unchanged after key release. This is functional scheduling evidence, not a browser/GPU performance measurement.
 
 The sandbox's previously attempted Chromium binaries abort on denied socket operations before opening a page. No browser launch, fresh screenshot capture, or full Playwright run was attempted for PERF3. Muse's external 16/16 browser run, actual 220 ms WASD behavior, GPU frame time, shader compilation, and visual comparison of all three screenshots remain unverified here. Existing screenshots are preserved. No commit or push was made.
+
+## Sharp screenshot capture
+
+`window.morningGarden.hqShot()` renders the live game state once using the full shader (without `CHEAP`), a 1280×720 canvas backing buffer, and a 1024×1024 shadow map. It does not reload, reset, or mutate the garden state. It returns a Promise that resolves to `{width:1280,height:720,quality:'full'}` after two animation-frame callbacks, allowing a browser paint opportunity before capture. In the playtest, await it immediately before each screenshot:
+
+```js
+await page.evaluate(() => window.morningGarden.hqShot());
+await page.screenshot({ path: screenshotPath });
+```
+
+The full frame stays visible until the next dirty gameplay redraw, which restores the 640×360 cheap mode for interaction. The three required Node tests pass after this change. Browser invocation of `hqShot()`, WebGL shader compilation at full quality, and newly captured sharp screenshots remain unverified in this sandbox.
 
 ## Ground, pond, and bed soil visuals
 

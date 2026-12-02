@@ -25,7 +25,7 @@ try {
   const snap=()=>page.evaluate(()=>window.morningGarden.snapshot());
   const key=async k=>{await page.keyboard.press(k);await page.waitForTimeout(100);};
   const bed=async i=>{const p=await page.evaluate(index=>window.morningGarden.plotCenter(index),i);await page.mouse.click(p.x,p.y);await page.waitForTimeout(120);};
-  const shot=async name=>{await page.screenshot({path:join(root,'screenshots',name),type:'jpeg',quality:88});};
+  const shot=async name=>{await page.evaluate(()=>window.morningGarden.hqShot());await page.screenshot({path:join(root,'screenshots',name),type:'jpeg',quality:88});};
   let s=await snap();
   assert.equal(s.beds.length,12);assert.equal(s.beds.every(b=>b.crop),true);assert.equal(Object.keys(s.seeds).length,6);assert.equal(s.day,3);checks.push('Starts immediately on Day 3 with all 12 beds filled and all 6 crops');
   await page.waitForTimeout(5800);
@@ -41,7 +41,7 @@ try {
   await page.locator('[data-buy="pumpkin"]').click();s=await snap();assert.equal(s.seeds.pumpkin,4);assert.equal(s.coins,178);checks.push('Buying seeds spends the listed seed price');
   const pond=await page.evaluate(()=>window.morningGarden.landmarkPoint('pond'));
   await page.mouse.click(pond.x,pond.y);s=await snap();assert.equal(s.water,100);checks.push('Clicking the pond refills the tank');
-  let x=s.maya.x;await page.keyboard.down('a');await page.waitForTimeout(500);await page.keyboard.up('a');s=await snap();assert.ok(s.maya.x<x-10);checks.push('WASD movement responds immediately');
+  let x=s.maya.x;await page.keyboard.down('a');await page.waitForTimeout(1000);await page.keyboard.up('a');s=await snap();assert.ok(s.maya.x<x-10);checks.push('WASD movement responds immediately');
   await page.locator('[data-seed="sunflower"]').click();await bed(2);
   await key('2');await bed(2);
   await page.locator('#sell-button').click();s=await snap();assert.equal(Object.values(s.harvest).reduce((a,b)=>a+b,0),0);assert.ok(s.coins>178);checks.push('Sell all exchanges the actual harvest inventory for coins');

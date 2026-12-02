@@ -289,6 +289,7 @@ export class GardenGL {
     this.shadowSize=256;this.shadowMatrices=new Map();this.shadowReady=false;
     this.performanceStats={quality:'cheap',width:640,height:360,shadowSize:256,shadowTaps:1,frames:0,shadowPasses:0,sceneEntries:0,visibleMeshes:0,shadowCasters:0};
     this.program=this.colorProgram(false);
+    this.programVariants=new Map([[true,this.program]]);
     this.depthProgram=this.compile(DEPTH_VERTEX,DEPTH_FRAGMENT,['aPosition'],['uModel','uVP']);
     const extension=gl.getExtension('ANGLE_instanced_arrays'),maxAttributes=gl.getParameter(gl.MAX_VERTEX_ATTRIBS);
     this.instancing=extension&&maxAttributes>=8?extension:null;
@@ -297,6 +298,7 @@ export class GardenGL {
     if(this.instancing){
       const attributes=['aPosition','aNormal','aModel0','aModel1','aModel2','aModel3','aColor','aSurface'];
       this.instanceProgram=this.colorProgram(true);
+      this.instanceProgramVariants=new Map([[true,this.instanceProgram]]);
       this.instanceDepthProgram=this.compile('#define INSTANCED\n'+DEPTH_VERTEX,DEPTH_FRAGMENT,attributes.filter(a=>!['aNormal','aColor','aSurface'].includes(a)),['uVP']);
     }
     this.light=multiply(orthographic(39,34,1,90),lookAt([-20,35,12],[0,0,0]));
@@ -312,6 +314,29 @@ export class GardenGL {
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
     gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
     canvas.width=640;canvas.height=360;
+  }
+  setQuality(quality) {
+    const cheap=quality!=='full';
+    const width=cheap?640:1280,height=cheap?360:720,shadowSize=cheap?256:1024;
+    if(this.cheap===cheap&&this.canvas.width===width&&this.canvas.height===height&&this.shadowSize===shadowSize)return;
+    this.cheap=cheap;
+    if(!this.programVariants.has(cheap))this.programVariants.set(cheap,this.colorProgram(false));
+    this.program=this.programVariants.get(cheap);
+    if(this.instancing){
+      if(!this.instanceProgramVariants.has(cheap))this.instanceProgramVariants.set(cheap,this.colorProgram(true));
+      this.instanceProgram=this.instanceProgramVariants.get(cheap);
+    }
+    const gl=this.gl;this.shadowSize=shadowSize;
+    gl.bindTexture(gl.TEXTURE_2D,this.shadowTexture);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,shadowSize,shadowSize,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    gl.bindRenderbuffer(gl.RENDERBUFFER,this.shadowRenderbuffer);
+    gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,shadowSize,shadowSize);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,this.shadowFramebuffer);
+    if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw new Error('Garden shadow framebuffer could not be resized.');
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    this.canvas.width=width;this.canvas.height=height;
+    this.shadowReady=false;this.shadowDirty=true;this.shadowMatrices.clear();
+    Object.assign(this.performanceStats,{quality:cheap?'cheap':'full',width,height,shadowSize,shadowTaps:cheap?1:9});
   }
   colorProgram(instanced) {
     const prefix=(instanced?'#define INSTANCED\n':'')+(instanced&&this.instanceNormals?'#define INSTANCE_NORMALS\n':'')+(this.cheap?'#define CHEAP\n':'');

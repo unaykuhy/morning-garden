@@ -267,6 +267,7 @@ export function render(canvas,state,time,options={}){
   scene.particles.forEach((mesh,i)=>{const p=state.particles[i];mesh.visible=!!p;if(p){const point=world(p.x,p.y);mesh.position=[point[0],.4+(1-p.life/p.maxLife)*1.6,point[2]];mesh.color=p.color;const s=.025+p.life*.02;mesh.scale=[s,s,s];}});
   scene.rain.forEach((drop,i)=>{drop.visible=state.weather==='Rainy';drop.position[1]=8-((time*5+i*1.117)%8);});scene.ripples.forEach((r,i)=>{const phase=(time*.22+i*.33)%1,s=.14+phase*.68;r.scale=[s,s*.68,.012];r.alpha=.42*(1-phase);});
   if(staticChanged)scene.gl.shadowDirty=true;
+  if(options.quality)scene.gl.setQuality(options.quality);
   scene.gl.draw(camera(),state.weather,time,{cacheShadow:options.cacheShadow===true});
   const label=typeof document!=='undefined'?document.querySelector('.stall-label'):null;if(label){const p=getLandmarkPoint('stall');label.style.left=`${p.x-59}px`;label.style.top=`${p.y+14}px`;}
   return scene.gl.project(scene.maya.position,camera());
@@ -276,6 +277,7 @@ export function render(canvas,state,time,options={}){
 // the small deterministic main-loop test harness compatible with this module.
 render.cameraRevision=()=>cameraRevision;
 render.performanceStats=()=>scene?{...scene.gl.performanceStats}:null;
+render.setQuality=quality=>{if(scene)scene.gl.setQuality(quality);};
 
 // Canvas2D is used only for the existing six tiny seed-shop thumbnails.
 export function drawCrop(c,type,x,y,stage=2,scale=1){
